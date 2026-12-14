@@ -14,9 +14,35 @@ describe('MailService', () => {
     vi.restoreAllMocks();
   });
 
-  it('exige BREVO_API_KEY o SMTP_HOST en producción', () => {
+  it('exige un proveedor de correo en producción', () => {
     expect(() => new MailService(mockConfig({ NODE_ENV: 'production' }))).toThrow(
-      'Configura BREVO_API_KEY (HTTPS) o SMTP_HOST',
+      'Configura MAIL_WEBHOOK_URL, BREVO_API_KEY, RESEND_API_KEY o SMTP_HOST',
+    );
+  });
+
+  it('envía correo por HTTPS usando MAIL_WEBHOOK_URL (Google Apps Script)', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const service = new MailService(
+      mockConfig({
+        NODE_ENV: 'production',
+        MAIL_WEBHOOK_URL: 'https://script.google.com/macros/s/demo/exec',
+        MAIL_WEBHOOK_SECRET: 'mi-secreto',
+      }),
+    );
+
+    await service.sendPasswordReset(
+      'usuario@correo.bo',
+      'https://peluchin.test/#/restablecer-contrasena?token=abc',
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://script.google.com/macros/s/demo/exec',
+      expect.objectContaining({
+        method: 'POST',
+        body: expect.stringContaining('"secret":"mi-secreto"'),
+      }),
     );
   });
 
@@ -46,7 +72,32 @@ describe('MailService', () => {
     );
   });
 
-  it('lanza ServiceUnavailableException si Brevo responde con error', async () => {
+  it('envía correo por HTTPS usando Resend cuando RESEND_API_KEY está configurada', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const service = new MailService(
+      mockConfig({
+        NODE_ENV: 'production',
+        RESEND_API_KEY: 're_test_key',
+      }),
+    );
+
+    await service.sendPasswordReset(
+      'usuario@correo.bo',
+      'https://peluchin.test/#/restablecer-contrasena?token=abc',
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.resend.com/emails',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ Authorization: 'Bearer re_test_key' }),
+      }),
+    );
+  });
+
+  it('lanza ServiceUnavailableException si el proveedor HTTP responde con error', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401 }));
 
     const service = new MailService(

@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import nodemailer, { type Transporter } from 'nodemailer';
 
 const BREVO_SEND_URL = 'https://api.brevo.com/v3/smtp/email';
+const RESEND_SEND_URL = 'https://api.resend.com/emails';
 const MAIL_TIMEOUT_MS = 10_000;
 
 function parseSender(rawSender: string): { name: string; email: string } {
@@ -20,10 +21,16 @@ function parseSender(rawSender: string): { name: string; email: string } {
 export class MailService {
   private readonly transporter?: Transporter;
   private readonly sender?: string;
+  private readonly webhookUrl?: string;
+  private readonly webhookSecret?: string;
   private readonly brevoApiKey?: string;
+  private readonly resendApiKey?: string;
 
   constructor(config: ConfigService) {
+    const webhookUrl = config.get<string>('MAIL_WEBHOOK_URL')?.trim();
+    const webhookSecret = config.get<string>('MAIL_WEBHOOK_SECRET')?.trim();
     const brevoApiKey = config.get<string>('BREVO_API_KEY')?.trim();
+    const resendApiKey = config.get<string>('RESEND_API_KEY')?.trim();
     const host = config.get<string>('SMTP_HOST')?.trim();
     const portValue = config.get<string>('SMTP_PORT');
     const username = config.get<string>('SMTP_USER')?.trim();
@@ -31,6 +38,12 @@ export class MailService {
     const sender =
       config.get<string>('MAIL_FROM')?.trim() ||
       config.get<string>('SMTP_FROM')?.trim();
+
+    if (webhookUrl) {
+      this.webhookUrl = webhookUrl;
+      this.webhookSecret = webhookSecret;
+      return;
+    }
 
     if (brevoApiKey) {
       if (!sender) {
@@ -43,6 +56,12 @@ export class MailService {
       return;
     }
 
+    if (resendApiKey) {
+      this.resendApiKey = resendApiKey;
+      this.sender = sender || 'Peluchín <onboarding@resend.dev>';
+      return;
+    }
+
     const hasSmtpSettings = [host, username, password, sender].some(
       (value) => value !== undefined && value !== '',
     );
@@ -50,7 +69,7 @@ export class MailService {
     if (!host) {
       if (config.get<string>('NODE_ENV') === 'production') {
         throw new Error(
-          'Configura BREVO_API_KEY (HTTPS) o SMTP_HOST para enviar correos en producción.',
+          'Configura MAIL_WEBHOOK_URL, BREVO_API_KEY, RESEND_API_KEY o SMTP_HOST para enviar correos en producción.',
         );
       }
       if (hasSmtpSettings) {
@@ -89,34 +108,54 @@ export class MailService {
       'Si no solicitaste el cambio, puedes ignorar este mensaje.',
     ].join('\n\n');
 
-    if (this.brevoApiKey && this.sender) {
-      let response: Response;
-      try {
-        response = await fetch(BREVO_SEND_URL, {
-          method: 'POST',
-          headers: {
-            'api-key': this.brevoApiKey,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            sender: parseSender(this.sender),
-            to: [{ email }],
-            subject,
-            textContent,
-          }),
-          signal: AbortSignal.timeout(MAIL_TIMEOUT_MS),
-        });
-      } catch {
-        throw new ServiceUnavailableException(
-          'No se pudo contactar con el servicio de correo. Inténtalo nuevamente.',
-        );
-      }
+    if (this.webhookUrl) {
+      await this.postJson(
+        this.webhookUrl,
+        { 'Content-Type': 'application/json' },
+        {
+          to: email,
+          subject,
+          text: textContent,
+          ...(this.webhookSecret ? { secret: this.webhookSecret } : {}),
+        },
+        'No se pudo enviar el correo mediante el webhook HTTPS configurado.',
+      );
+      return;
+    }
 
-      if (!response.ok) {
-        throw new ServiceUnavailableException(
-          'El servicio de correo rechazó el envío. Verifica BREVO_API_KEY y el remitente.',
-        );
-      }
+    if (this.brevoApiKey && this.sender) {
+      await this.postJson(
+        BREVO_SEND_URL,
+        {
+          'api-key': this.brevoApiKey,
+          'Content-Type': 'application/json',
+        },
+        {
+          sender: parseSender(this.sender),
+          to: [{ email }],
+          subject,
+          textContent,
+        },
+        'El servicio de correo rechazó el envío. Verifica BREVO_API_KEY y el remitente.',
+      );
+      return;
+    }
+
+    if (this.resendApiKey && this.sender) {
+      await this.postJson(
+        RESEND_SEND_URL,
+        {
+          Authorization: `Bearer ${this.resendApiKey}`,
+          'Content-Type': 'application/json',
+        },
+        {
+          from: this.sender,
+          to: [email],
+          subject,
+          text: textContent,
+        },
+        'El servicio de correo rechazó el envío. Verifica RESEND_API_KEY y el remitente.',
+      );
       return;
     }
 
@@ -134,8 +173,33 @@ export class MailService {
       });
     } catch {
       throw new ServiceUnavailableException(
-        'No se pudo enviar el correo por SMTP. En Render gratuito usa BREVO_API_KEY por HTTPS.',
+        'No se pudo enviar el correo por SMTP. En Render gratuito usa MAIL_WEBHOOK_URL o API HTTPS.',
       );
+    }
+  }
+
+  private async postJson(
+    url: string,
+    headers: Record<string, string>,
+    body: unknown,
+    errorMessage: string,
+  ) {
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(MAIL_TIMEOUT_MS),
+      });
+    } catch {
+      throw new ServiceUnavailableException(
+        'No se pudo contactar con el servicio de correo. Inténtalo nuevamente.',
+      );
+    }
+
+    if (!response.ok) {
+      throw new ServiceUnavailableException(errorMessage);
     }
   }
 }
