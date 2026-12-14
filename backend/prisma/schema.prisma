@@ -1,0 +1,238 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Especie {
+  PERRO
+  GATO
+}
+
+enum Sexo {
+  MACHO
+  HEMBRA
+}
+
+enum EstadoAnimal {
+  DISPONIBLE
+  EN_PROCESO
+  ADOPTADO
+}
+
+enum EstadoSolicitud {
+  PENDIENTE
+  APROBADA_PARA_VISITA
+  NO_APROBADA
+  ADOPTADA
+  CERRADA
+}
+
+enum EtapaSeguimiento {
+  DIAS_15
+  DIAS_30
+  MESES_3
+}
+
+enum EstadoSeguimiento {
+  PENDIENTE
+  EN_BUEN_ESTADO
+  REQUIERE_APOYO
+}
+
+enum TipoReporteProblema {
+  APOYO_CONSULTA
+  DEVOLUCION_SEGURA
+}
+
+enum EventoAcceso {
+  INGRESO
+  SALIDA
+}
+
+enum VolunteerStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  CLOSED
+}
+
+enum DonationType {
+  MONEY
+  FOOD
+  MEDICINE
+  SUPPLIES
+}
+
+enum DonationStatus {
+  PENDING
+  RECEIVED
+  CANCELLED
+}
+
+enum InventoryMovementType {
+  ENTRY
+  EXIT
+}
+
+model User {
+  id                    String                 @id @default(cuid())
+  nombre                String
+  apellido              String
+  email                 String                 @unique
+  username              String?                @unique
+  telefono              String                 @default("")
+  passwordHash          String
+  role                  Role                   @default(USER)
+  activo                Boolean                @default(true)
+  failedLoginAttempts   Int                    @default(0)
+  lockedUntil           DateTime?
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  solicitudes           AdoptionRequest[]
+  accessLogs            AccessLog[]
+  resetTokens           PasswordResetToken[]
+  volunteerApplications VolunteerApplication[]
+  donations             Donation[]
+  inventoryMovements    InventoryMovement[]    @relation("InventoryMovementCreator")
+}
+
+model Animal {
+  id          Int               @id @default(autoincrement())
+  nombre      String
+  especie     Especie
+  edad        String
+  sexo        Sexo
+  descripcion String
+  imagen      String
+  estado      EstadoAnimal      @default(DISPONIBLE)
+  ubicacion   String            @default("La Paz")
+  activo      Boolean           @default(true)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  solicitudes AdoptionRequest[]
+}
+
+model AdoptionRequest {
+  id                      String               @id @default(cuid())
+  animalId                Int
+  animal                  Animal               @relation(fields: [animalId], references: [id])
+  usuarioId               String
+  usuario                 User                 @relation(fields: [usuarioId], references: [id])
+  usuarioNombre           String
+  usuarioEmail            String
+  telefono                String
+  direccion               String
+  motivo                  String
+  tieneOtrosAnimales      Boolean
+  tieneEspacio            Boolean
+  aceptaLey700            Boolean
+  estado                  EstadoSolicitud      @default(PENDIENTE)
+  fecha                   DateTime             @default(now())
+  fechaAdopcion           DateTime?
+  verificacionCI          Boolean              @default(false)
+  compromisoFisicoFirmado Boolean              @default(false)
+  autorizadoPor           String?
+  observacionVisita       String?
+  reporteTipo             TipoReporteProblema?
+  reporteMotivo           String?
+  reporteFecha            DateTime?
+  reporteAtendido         Boolean              @default(false)
+  createdAt               DateTime             @default(now())
+  updatedAt               DateTime             @updatedAt
+  seguimientos            FollowUp[]
+}
+
+model FollowUp {
+  id                 String            @id @default(cuid())
+  solicitudId        String
+  solicitud          AdoptionRequest   @relation(fields: [solicitudId], references: [id], onDelete: Cascade)
+  etapa              EtapaSeguimiento
+  estado             EstadoSeguimiento @default(PENDIENTE)
+  nota               String            @default("")
+  fechaActualizacion DateTime?
+  createdAt          DateTime          @default(now())
+}
+
+model AccessLog {
+  id        String       @id @default(cuid())
+  userId    String?
+  user      User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  usuario   String
+  ip        String
+  evento    EventoAcceso
+  browser   String
+  fechaHora DateTime     @default(now())
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+model VolunteerApplication {
+  id             String          @id @default(cuid())
+  userId         String
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  disponibilidad String
+  motivacion     String
+  status         VolunteerStatus @default(PENDING)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([userId, status])
+}
+
+model Donation {
+  id          String         @id @default(cuid())
+  userId      String
+  user        User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  type        DonationType
+  description String
+  amountBs    Int?
+  status      DonationStatus @default(PENDING)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model InventoryProduct {
+  id          Int                 @id @default(autoincrement())
+  nombre      String              @unique
+  categoria   String
+  unidad      String
+  stock       Int                 @default(0)
+  stockMinimo Int                 @default(0)
+  activo      Boolean             @default(true)
+  movements   InventoryMovement[]
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+}
+
+model InventoryMovement {
+  id          String                @id @default(cuid())
+  productId   Int
+  product     InventoryProduct      @relation(fields: [productId], references: [id], onDelete: Restrict)
+  createdById String
+  createdBy   User                  @relation("InventoryMovementCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  type        InventoryMovementType
+  quantity    Int
+  reason      String
+  createdAt   DateTime              @default(now())
+
+  @@index([productId, createdAt])
+}

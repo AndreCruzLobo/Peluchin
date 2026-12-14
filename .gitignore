@@ -1,0 +1,16 @@
+# Dependencias y compilaciones
+node_modules/
+dist/
+dist-ssr/
+
+# Variables de entorno locales (nunca subir secretos al repositorio)
+.env
+.env.*
+!.env.example
+
+# Logs y archivos temporales
+*.log
+*.tsbuildinfo
+npm-debug.log*
+coverage/
+.DS_Store

@@ -1,0 +1,30 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: peluchin-migrate
+  namespace: peluchin
+spec:
+  backoffLimit: 2
+  template:
+    metadata:
+      labels:
+        app: peluchin-migrate
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: peluchin-backend-migrate:local
+          imagePullPolicy: Never
+          command:
+            - npm
+            - exec
+            - --
+            - prisma
+            - migrate
+            - deploy
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: peluchin-secrets
+                  key: DATABASE_URL

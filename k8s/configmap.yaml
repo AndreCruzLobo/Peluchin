@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: peluchin-config
+  namespace: peluchin
+data:
+  NODE_ENV: development
+  PORT: "3000"
+  FRONTEND_ORIGIN: http://localhost:30080
+  RECAPTCHA_ALLOWED_HOSTNAMES: localhost,127.0.0.1
