@@ -37,7 +37,7 @@ export async function apiRequest<T>(
   }
 
   if (!response.ok) {
-    const body = (await response.json()) as ApiErrorResponse
+    const body = (await response.json().catch(() => ({}))) as ApiErrorResponse
     const message = Array.isArray(body.message)
       ? body.message.join(' ')
       : body.message

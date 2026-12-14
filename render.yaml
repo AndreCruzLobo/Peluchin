@@ -22,6 +22,8 @@ services:
         sync: false
       - key: RECAPTCHA_ALLOWED_HOSTNAMES
         sync: false
+      - key: BREVO_API_KEY
+        sync: false
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
