@@ -15,6 +15,7 @@ const prisma = new PrismaClient({
 });
 
 async function main() {
+  const skipIfUnconfigured = process.argv.includes('--if-configured');
   const email = process.env.BOOTSTRAP_ADMIN_EMAIL?.trim().toLowerCase();
   const password = process.env.BOOTSTRAP_ADMIN_PASSWORD;
   const nombre = process.env.BOOTSTRAP_ADMIN_NOMBRE?.trim() || 'Administración';
@@ -23,6 +24,12 @@ async function main() {
   const telefono = process.env.BOOTSTRAP_ADMIN_TELEFONO?.trim() || '';
 
   if (!email || !password) {
+    if (skipIfUnconfigured) {
+      console.info(
+        'BOOTSTRAP_ADMIN_EMAIL/PASSWORD no definidos; se omite el bootstrap inicial.',
+      );
+      return;
+    }
     throw new Error(
       'Debes definir BOOTSTRAP_ADMIN_EMAIL y BOOTSTRAP_ADMIN_PASSWORD en el entorno.',
     );
