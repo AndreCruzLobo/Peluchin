@@ -184,18 +184,20 @@ Swagger is available at `http://localhost:3000/api/docs`.
 
 ### Authentication
 
-- `POST /api/auth/register` creates a regular user account.
+- `POST /api/auth/register` creates a regular user account and verifies
+  `recaptchaToken`.
 - `POST /api/auth/login` accepts `identifier` (email or username), `password`,
   and `recaptchaToken`; a successful response includes `accessToken` and `user`.
 - `GET /api/auth/me` returns the profile for the bearer token.
 - `POST /api/auth/password/forgot` requests a reset link with `email` and
-  `recaptchaToken`; in development without SMTP, the link is
-  printed in the backend console.
+  `recaptchaToken`; in development without an email provider configured, the link
+  is printed in the backend console.
 - `POST /api/auth/password/reset` accepts the one-time `token` and a new
   `password`.
 - `POST /api/auth/logout` records a session exit. The client must discard its
   bearer token; tokens expire after one hour.
-- `GET /api/access-logs` lists the latest 200 access events for administrators.
+- `GET /api/access-logs` lists the latest 200 access events for administrators
+  (with `trust proxy` enabled for reverse-proxy client IP extraction).
 - Send protected requests with `Authorization: Bearer <accessToken>`.
 
 Animal catalog reads are public and include active animals only. Animal
@@ -203,8 +205,8 @@ administration, user management, adoption administration, and follow-up updates
 require an administrator token. Adoption requests and reports are restricted
 to the authenticated requester; the requester ID is taken from the token.
 
-Login and password recovery render the official Google reCAPTCHA v2 widget.
-Set `RECAPTCHA_SECRET_KEY` in `backend/.env` and
+Registration, login, and password recovery render the official Google reCAPTCHA
+v2 widget. Set `RECAPTCHA_SECRET_KEY` in `backend/.env` and
 `VITE_RECAPTCHA_SITE_KEY` in `frontend/.env` using a matching key pair from the
 Google reCAPTCHA admin console. `RECAPTCHA_ALLOWED_HOSTNAMES` is a comma-separated
 list of allowed hostnames; if omitted, the hostname from `FRONTEND_ORIGIN` is
@@ -218,7 +220,12 @@ widget locally.
 
 Login temporarily locks an account for 15 minutes after three incorrect
 passwords. Recovery tokens are stored hashed, expire after 30 minutes, and can
-only be used once. Configure SMTP variables for production.
+only be used once. In production, configure an HTTPS mail provider
+(`MAIL_WEBHOOK_URL` with optional `MAIL_WEBHOOK_SECRET`, `BREVO_API_KEY`, or
+`RESEND_API_KEY` — recommended on free PaaS hosts like Render that block SMTP
+ports) or standard `SMTP_*` variables. Use `npm run db:bootstrap-admin` (with
+`BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`) to initialize an admin
+account in clean environments without running demo seeds.
 
 ### Volunteer, donation, and inventory modules
 

@@ -87,7 +87,7 @@ recargar. Las contraseñas no se guardan en el navegador. Para recuperación loc
 el enlace de un solo uso se imprime en la consola del backend si SMTP no está
 configurado.
 
-El login y la recuperación usan el widget oficial de Google reCAPTCHA v2. La
+El registro, el login y la recuperación usan el widget oficial de Google reCAPTCHA v2. La
 clave pública se configura en `frontend/.env`; el token se verifica en el
 backend y no se acepta si las claves faltan o Google no valida el token.
 Las claves oficiales de prueba de Google siempre pasan sin mostrar un reto y
