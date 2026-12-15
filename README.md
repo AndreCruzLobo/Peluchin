@@ -2,6 +2,7 @@
 
 Plataforma web académica para la gestión integral de un albergue y adopción responsable de mascotas en **La Paz, Bolivia**, con trazabilidad del proceso de adopción y enfoque de bienestar animal bajo la **Ley 700**.
 
+- **Materia:** Desarrollo WEB Backend
 - **Repositorio GitHub:** https://github.com/AndreCruzLobo/Peluchin
 - **Sitio público desplegado:** https://peluchin-frontend.onrender.com
 - **API pública (Swagger):** https://peluchin-api.onrender.com/api/docs
